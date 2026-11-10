@@ -272,16 +272,13 @@ function rewriteSrcset(value, baseUrl, workerOrigin) {
 		// 2/3. URL 段
 		const urlStart = i;
 		while (i < n && !isSrcsetSpace(s[i])) i++;
-		let url = s.slice(urlStart, i);
-		let trailing = '';
-		const m = /,+$/.exec(url);
-		if (m) {
-			trailing = m[0];
-			url = url.slice(0, url.length - trailing.length);
+		let end = i;
+		while (end > urlStart && s[end - 1] === ',') end--;
+		out += rewriteUrl(s.slice(urlStart, end), baseUrl, workerOrigin);
+		if (end !== i) {
+			out += s.slice(end, i);
+			continue;
 		}
-		if (url) out += rewriteUrl(url, baseUrl, workerOrigin);
-		out += trailing;
-		if (trailing) continue; // 该候选项没有描述符，直接进入下一轮
 
 		// 4. 描述符段（括号内的逗号不算分隔符，兼容未来的描述符语法）
 		const descStart = i;
