@@ -157,7 +157,14 @@ function toProxyUrl(targetUrl, workerOrigin) {
 	// 路径分隔符保持字面量，import map 前缀与相对模块 URL 才能在代理路径下正确匹配；
 	// 逐段编码，使上游路径中的 %2F 经过一次解码后仍保持编码。
 	const path = u.pathname.split('/').map(encodeURIComponent).join('/');
-	return `${workerOrigin}/${encodeURIComponent(u.protocol + '//' + u.host)}${path}${u.search}${u.hash}`;
+	return `${workerOrigin}/${encodeURIComponent(u.protocol + '//' + u.host)}${path}${urlSuffix(u)}`;
+}
+
+// search 和 hash 无法区分空值与缺失，序列化后的地址保留分隔符。
+function urlSuffix(u) {
+	const href = u.href;
+	const start = href.search(/[?#]/);
+	return start < 0 ? '' : href.slice(start);
 }
 
 /**
@@ -191,7 +198,7 @@ function rewriteUrl(value, baseUrl, workerOrigin) {
 	if (isProxiedPath(v)) {
 		try {
 			const u = new URL(v, workerOrigin);
-			return u.pathname + u.search + u.hash;
+			return u.pathname + urlSuffix(u);
 		} catch {
 			return v;
 		}
@@ -209,16 +216,16 @@ function rewriteUrl(value, baseUrl, workerOrigin) {
 			// 已代理（同源主机且路径是编码后的目标 URL）
 			if (isProxiedPath(abs.pathname)) {
 				if (!/^([a-z][a-z0-9+.-]*:)?\/\//i.test(v)) {
-					return abs.pathname + abs.search + abs.hash;
+					return abs.pathname + urlSuffix(abs);
 				}
 				const origin = abs.protocol === 'ws:' || abs.protocol === 'wss:'
 					? `${abs.protocol}//${new URL(workerOrigin).host}`
 					: workerOrigin;
-				return `${origin}${abs.pathname}${abs.search}${abs.hash}`;
+				return `${origin}${abs.pathname}${urlSuffix(abs)}`;
 			}
 			// 落到代理域自身的非代理路径：回退按目标基地址解析，避免触发自代理拦截
 			// 用 /. 固定根路径，避免把 pathname 开头的 // 重新解析为主机。
-			const rebound = new URL('/.' + abs.pathname + abs.search + abs.hash, baseUrl);
+			const rebound = new URL('/.' + abs.pathname + urlSuffix(abs), baseUrl);
 			if (abs.protocol === 'ws:' || abs.protocol === 'wss:') {
 				rebound.protocol = rebound.protocol === 'http:' ? 'ws:' : 'wss:';
 			}
