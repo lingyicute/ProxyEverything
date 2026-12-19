@@ -1888,7 +1888,7 @@ function rewriteSvg(svg, baseUrl, workerOrigin) {
 		}
 		return out
 			.replace(
-				/"[^"]*"|'[^']*'|(?<![\w:-])(href|xlink:href|src|action|formaction|poster)\s*=\s*("([^"]*)"|'([^']*)')/gi,
+				/"[^"]*"|'[^']*'|(?<=[ \t\r\n])(href|xlink:href|src|action|formaction|poster)\s*=\s*("([^"]*)"|'([^']*)')/gi,
 				(m, attr, _q, dq, sq) => {
 					if (!attr) return m;
 					const raw = dq !== undefined ? dq : sq;
@@ -1897,7 +1897,7 @@ function rewriteSvg(svg, baseUrl, workerOrigin) {
 				}
 			)
 			.replace(
-				/"[^"]*"|'[^']*'|(?<![\w:-])(srcset|imagesrcset)\s*=\s*("([^"]*)"|'([^']*)')/gi,
+				/"[^"]*"|'[^']*'|(?<=[ \t\r\n])(srcset|imagesrcset)\s*=\s*("([^"]*)"|'([^']*)')/gi,
 				(m, attr, _q, dq, sq) => {
 					if (!attr) return m;
 					const raw = dq !== undefined ? dq : sq;
@@ -1906,7 +1906,7 @@ function rewriteSvg(svg, baseUrl, workerOrigin) {
 				}
 			)
 			.replace(
-				/"[^"]*"|'[^']*'|(?<![\w:-])ping\s*=\s*("([^"]*)"|'([^']*)')/gi,
+				/"[^"]*"|'[^']*'|(?<=[ \t\r\n])ping\s*=\s*("([^"]*)"|'([^']*)')/gi,
 				(m, q, dq, sq) => {
 					if (!q) return m;
 					const raw = dq !== undefined ? dq : sq;
@@ -1916,7 +1916,7 @@ function rewriteSvg(svg, baseUrl, workerOrigin) {
 				}
 			)
 			.replace(
-				/"[^"]*"|'[^']*'|(?<![\w:-])(style|fill|stroke|filter|clip-path|mask|marker(?:-start|-mid|-end)?|cursor)\s*=\s*("([^"]*)"|'([^']*)')/gi,
+				/"[^"]*"|'[^']*'|(?<=[ \t\r\n])(style|fill|stroke|filter|clip-path|mask|marker(?:-start|-mid|-end)?|cursor)\s*=\s*("([^"]*)"|'([^']*)')/gi,
 				(m, attr, _q, dq, sq) => {
 					if (!attr) return m;
 					const raw = dq !== undefined ? dq : sq;
@@ -1944,7 +1944,7 @@ function rewriteSvg(svg, baseUrl, workerOrigin) {
 	const isInlineModuleTag = (openTag) => {
 		let hasRef = false;
 		let type = null;
-		for (const am of openTag.matchAll(/"[^"]*"|'[^']*'|(?<![\w:-])([a-z][a-z0-9_:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>`/]+))/gi)) {
+		for (const am of openTag.matchAll(/"[^"]*"|'[^']*'|(?<=[ \t\r\n])([a-z][a-z0-9_:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>`/]+))/gi)) {
 			if (!am[1]) continue;
 			const name = am[1].toLowerCase();
 			if (name === 'src' || name === 'href' || name === 'xlink:href') hasRef = true;

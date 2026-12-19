@@ -170,3 +170,16 @@ test('manifest: id resolves against the start_url origin, other URLs against the
 	assert.equal(rewrite({ id: 'app' }).id, proxy('https://example.com/app'));
 	assert.equal(rewrite({ id: '' }).id, '');
 });
+
+test('svg: dotted XML names are not URL, style or module attributes', () => {
+	const svg = `<svg><a data.href="a" data.ping="b" data.style="fill:url(c)" data.srcset="d 1x"/>` +
+		`<script data.type="module">import './part.js'</script></svg>`;
+	assert.equal(rewriteSvg(svg, base, origin), svg);
+});
+
+test('svg: mixed URL attributes keep their whitespace and XML escaping', () => {
+	const svg = `<svg><a\nhref='p?a=1&amp;b=2'\tping="x y" srcset='a 1x, b 2x' fill='url(c)'/></svg>`;
+	assert.equal(rewriteSvg(svg, base, origin),
+		`<svg><a\nhref="${proxy('p')}?a=1&amp;b=2"\tping="${proxy('x')} ${proxy('y')}" ` +
+		`srcset="${proxy('a')} 1x, ${proxy('b')} 2x" fill="url(&quot;${proxy('c')}&quot;)"/></svg>`);
+});
