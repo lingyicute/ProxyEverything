@@ -1573,12 +1573,10 @@ function transformHtml(response, baseUrl, workerOrigin, ck, sourceCharset = null
 				(handled || (handled = [])).push(attr);
 				if (!v) continue;
 				let next = v;
-				if (attr === 'style') {
+				if (attr === 'style' || isSvgUrl) {
 					next = rewriteStyleAttr(v, baseHref, workerOrigin);
 				} else if (attr === 'background') {
 					if (BG_TAGS.has(tag)) next = rw(v);
-				} else if (isSvgUrl) {
-					if (/(?:url|-webkit-image-set|image-set)\s*\(/i.test(v)) next = rewriteStyleAttr(v, baseHref, workerOrigin);
 				} else {
 					next = rewriteLazyValue(attr, v, baseHref, workerOrigin);
 				}

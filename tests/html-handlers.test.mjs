@@ -136,3 +136,12 @@ test('HTML base freezes at the first base element with href even when disallowed
 	handlers.a[0].element(link);
 	assert.equal(link.getAttribute('href'), proxy('/dir/rel.html'));
 });
+
+test('html: inline SVG presentation attributes recognize escaped CSS functions', () => {
+	const handlers = collectHandlers();
+	const path = element('path', { fill: 'u\\72l(paints.svg#red)', stroke: 'url(#local)' });
+	path.namespaceURI = 'http://www.w3.org/2000/svg';
+	for (const h of handlers['*']) h.element({ ...path, before() {} });
+	assert.equal(path.getAttribute('fill'), `url("${proxy('/dir/paints.svg#red')}")`);
+	assert.deepEqual(path.writes, ['fill']);
+});
