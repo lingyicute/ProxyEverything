@@ -2940,6 +2940,7 @@ ${md3Overlays()}
   document.getElementById('clearBtn').addEventListener('click',function(){
     input.value='';input.focus();
   });
+  var urlSuffix=${urlSuffix.toString()};
   form.addEventListener('submit',function(e){
     e.preventDefault();
     var v=input.value.trim();
@@ -2949,7 +2950,7 @@ ${md3Overlays()}
         var u0=new URL(v,location.href);
         if(u0.hostname.toLowerCase().replace(/\\.+$/,'')===selfH&&u0.port===location.port&&
            /^\\/(https?|wss?)(?:%3A|:)(?:%2F|\\/){2}/i.test(u0.pathname)){
-          v=u0.pathname+u0.search+u0.hash;
+          v=u0.pathname+urlSuffix(u0);
         }
       }catch(_){}
     }
@@ -2994,7 +2995,7 @@ ${md3Overlays()}
       input.focus();
       return;
     }
-    var nextHref='/'+encodeURIComponent(u.protocol+'//'+u.host)+u.pathname.split('/').map(encodeURIComponent).join('/')+u.search+u.hash;
+    var nextHref='/'+encodeURIComponent(u.protocol+'//'+u.host)+u.pathname.split('/').map(encodeURIComponent).join('/')+urlSuffix(u);
     window.__peBusy(true);
     setTimeout(function(){
       location.href=nextHref;
