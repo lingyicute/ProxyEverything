@@ -217,7 +217,8 @@ function rewriteUrl(value, baseUrl, workerOrigin) {
 				return `${origin}${abs.pathname}${abs.search}${abs.hash}`;
 			}
 			// 落到代理域自身的非代理路径：回退按目标基地址解析，避免触发自代理拦截
-			const rebound = new URL(abs.pathname + abs.search + abs.hash, baseUrl);
+			// 用 /. 固定根路径，避免把 pathname 开头的 // 重新解析为主机。
+			const rebound = new URL('/.' + abs.pathname + abs.search + abs.hash, baseUrl);
 			if (abs.protocol === 'ws:' || abs.protocol === 'wss:') {
 				rebound.protocol = rebound.protocol === 'http:' ? 'ws:' : 'wss:';
 			}
@@ -890,7 +891,7 @@ function rp(v){
           return WO+pu.pathname+pu.search+pu.hash;
         }
         if(pu.protocol==='ws:'||pu.protocol==='wss:')forcedWs=pu.protocol;
-        s=pu.pathname+pu.search+pu.hash;
+        s='/.'+pu.pathname+pu.search+pu.hash;
       }
     }
   }catch(e){}
@@ -2273,7 +2274,7 @@ Disallow: /wss%3A
 		if (!/^(?:https?|wss?):\/\//i.test(safeDecode(url.pathname.substring(1)).trim().replace(/^\/+/, ''))) {
 			const refTarget = refererTarget(request, workerOrigin, env);
 			if (refTarget) {
-				const leaked = new URL(url.pathname.replace(/^\/+/, '/') + url.search, refTarget);
+				const leaked = new URL('/.' + url.pathname + url.search, refTarget);
 				// 浏览器不跟随 WebSocket 握手的重定向（如无 shim 的 Worker 内相对地址），直接按来源页目标转发。
 				if (isWebSocket) refererRouted = leaked;
 				else return new Response(null, {
@@ -2382,7 +2383,7 @@ Disallow: /wss%3A
 						if (isProxiedPath(abs.pathname)) {
 							resp.headers.set('Location', `${workerOrigin}${abs.pathname}${abs.search}${abs.hash}`);
 						} else {
-							const rebound = new URL(abs.pathname + abs.search + abs.hash, fetchUrl);
+							const rebound = new URL('/.' + abs.pathname + abs.search + abs.hash, fetchUrl);
 							resp.headers.set('Location', toProxyUrl(rebound.href, workerOrigin));
 						}
 					} else {

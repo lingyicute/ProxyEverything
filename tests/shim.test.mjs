@@ -171,3 +171,11 @@ test('shim: wrapped constructors keep subclass prototypes and native call semant
 	assert.equal(run(`new window.Audio('clip.mp3').src`), 'https://proxy.example/https%3A%2F%2Fexample.com/dir/clip.mp3');
 	assert.ok(run(`new window.Audio() instanceof window.Audio`));
 });
+
+test('shim: double slashes in a Worker URL do not change the target host', () => {
+	const { ctx } = createBrowser();
+	const img = new ctx.Element('img');
+	const path = '//assets.example/image.png?v=2#icon';
+	img.setAttribute('src', origin + path);
+	assert.equal(img.getAttribute('src'), proxy(path));
+});

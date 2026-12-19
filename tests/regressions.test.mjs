@@ -361,3 +361,16 @@ test('an upstream status outside 200-599 yields the proxy error page for every m
 		assert.equal(response.status, 502, method);
 	}
 });
+
+test('a double slash in a Worker URL stays in the target path', async t => {
+	const path = '//assets.example/a.png?q=1#icon';
+	const expected = proxy('https://example.com' + path);
+	assert.equal(rewriteUrl(origin + path, base, origin), expected);
+	assert.equal(rewriteUrl('//assets.example/a.png', base, origin), proxy('https://assets.example/a.png'));
+
+	t.mock.method(globalThis, 'fetch', async () => Response.redirect(origin + path));
+	const redirect = await worker.fetch(new Request(proxy(base)), {});
+	assert.equal(redirect.headers.get('location'), expected);
+	const leaked = await worker.fetch(new Request(origin + path, { headers: { referer: proxy(base) } }), {});
+	assert.equal(leaked.headers.get('location'), expected.split('#')[0]);
+});
