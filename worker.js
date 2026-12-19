@@ -723,6 +723,8 @@ async function sniffHtmlCharset(body, declaredCharset = null) {
 			if (total < 3) continue;
 			if (head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf) { charset = 'utf-8'; break; }
 			if (declaredCharset) break;
+			// 声明必须以 > 闭合；没有新的结束符时无需再次解码、扫描整个前缀。
+			if (!prefix.includes(0x3e)) continue;
 			// 剥除 HTML 注释（含 HTML5 短注释 <!--> / <!--->）后再扫描 meta，避免被注释掉的编码声明误导。
 			const text = new TextDecoder().decode(head.subarray(0, total)).replace(/<!--(?:>|->|[\s\S]*?(?:--!?>|$))/g, '');
 			const xml = /^\s*<\?xml\b[^>]{0,200}?\bencoding\s*=\s*(["'])\s*([a-z0-9_\-:.]+)\s*\1[^>]*\?>/i.exec(text);
