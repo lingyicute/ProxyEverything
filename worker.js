@@ -156,7 +156,9 @@ function toProxyUrl(targetUrl, workerOrigin) {
 	}
 	// 路径分隔符保持字面量，import map 前缀与相对模块 URL 才能在代理路径下正确匹配；
 	// 逐段编码，使上游路径中的 %2F 经过一次解码后仍保持编码。
-	const path = u.pathname.split('/').map(encodeURIComponent).join('/');
+	const pathname = u.pathname;
+	const path = /[^A-Za-z0-9_.!~*'()\/-]/.test(pathname)
+		? pathname.split('/').map(encodeURIComponent).join('/') : pathname;
 	return `${workerOrigin}/${encodeURIComponent(u.protocol + '//' + u.host)}${path}${urlSuffix(u)}`;
 }
 
