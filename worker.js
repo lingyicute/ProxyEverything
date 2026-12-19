@@ -1608,19 +1608,9 @@ function transformHtml(response, baseUrl, workerOrigin, ck, sourceCharset = null
 // CSS / JS / SVG / JSON / Manifest 文本重写（整体缓冲）
 // ============================================================
 
-/**
- * 限制整体缓冲的原始输入字节量；不信任 Content-Length（可缺失/虚报）。
- * 超过 2 MiB 上限时把已读分片与剩余流无缝拼接，原样透传正文及其表示元数据。
- */
-function sniffTextChunkCharset(chunks, kind, declaredCharset = null) {
-	const head = new Uint8Array(256);
-	let total = 0;
-	for (const c of chunks) {
-		const sub = c.subarray(0, head.length - total);
-		head.set(sub, total);
-		total += sub.length;
-		if (total >= head.length) break;
-	}
+function sniffTextCharset(input, kind, declaredCharset = null) {
+	const head = input.subarray(0, 256);
+	const total = head.length;
 	if (total >= 2 && head[0] === 0xff && head[1] === 0xfe) return 'utf-16le';
 	if (total >= 2 && head[0] === 0xfe && head[1] === 0xff) return 'utf-16be';
 	if (total >= 3 && head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf) return 'utf-8';
@@ -1638,24 +1628,29 @@ function sniffTextChunkCharset(chunks, kind, declaredCharset = null) {
 	return kind === 'js' ? null : 'utf-8';
 }
 
+/**
+ * 限制整体缓冲的原始输入字节量；不信任 Content-Length（可缺失/虚报）。
+ * 超过 2 MiB 上限时把已读分片与剩余流无缝拼接，原样透传正文及其表示元数据。
+ */
 async function readTransformText(body, kind = '', declaredCharset = null) {
 	if (!body) return { text: '', passthrough: null, charset: declaredCharset || 'utf-8' };
 	const reader = body.getReader();
-	const chunks = [];
+	let buffer = null;
 	let bytes = 0;
 	let handedOff = false;
 	try {
 		for (;;) {
 			const { done, value } = await reader.read();
 			if (done) break;
-			bytes += value.byteLength;
-			if (bytes > MAX_TRANSFORM_BYTES) {
+			if (!value.byteLength) continue;
+			const size = bytes + value.byteLength;
+			if (size > MAX_TRANSFORM_BYTES) {
 				handedOff = true;
 				// 未变换的表示无需嗅探/转码；原始字节和编码声明必须保持一致。
 				const passthrough = new ReadableStream({
 					start(controller) {
-						for (const c of chunks) controller.enqueue(c);
-						chunks.length = 0;
+						if (bytes) controller.enqueue(buffer.subarray(0, bytes));
+						buffer = null;
 						controller.enqueue(value);
 					},
 					async pull(controller) {
@@ -1680,32 +1675,29 @@ async function readTransformText(body, kind = '', declaredCharset = null) {
 				});
 				return { text: null, passthrough, charset: null };
 			}
-			chunks.push(value);
-		}
-		const effectiveCharset = sniffTextChunkCharset(chunks, kind, declaredCharset);
-		if (effectiveCharset) {
-			const decoder = new TextDecoder(effectiveCharset);
-			const parts = [];
-			for (const c of chunks) parts.push(decoder.decode(c, { stream: true }));
-			parts.push(decoder.decode());
-			return { text: parts.join(''), passthrough: null, charset: effectiveCharset };
-		}
-		// 未声明编码的经典脚本由浏览器按 <script charset> 或文档编码解码，代理无从得知。
-		// 不是合法 UTF-8 时保留原始字节，不能把 GBK 等旧编码的文本替换成 U+FFFD 后再标成 UTF-8。
-		try {
-			const decoder = new TextDecoder('utf-8', { fatal: true });
-			const parts = [];
-			for (const c of chunks) parts.push(decoder.decode(c, { stream: true }));
-			parts.push(decoder.decode());
-			return { text: parts.join(''), passthrough: null, charset: 'utf-8' };
-		} catch {
-			const passthrough = new Uint8Array(bytes);
-			let offset = 0;
-			for (const c of chunks) {
-				passthrough.set(c, offset);
-				offset += c.byteLength;
+			// 单分片直接复用；多分片按需倍增，避免为每个小分片保留对象和解码结果。
+			if (!buffer) {
+				buffer = value;
+			} else {
+				if (size > buffer.byteLength) {
+					const capacity = Math.min(MAX_TRANSFORM_BYTES, Math.max(4096, size, buffer.byteLength * 2));
+					const grown = new Uint8Array(capacity);
+					grown.set(buffer.subarray(0, bytes));
+					buffer = grown;
+				}
+				buffer.set(value, bytes);
 			}
-			return { text: null, passthrough, charset: null };
+			bytes = size;
+		}
+		const input = buffer ? buffer.subarray(0, bytes) : new Uint8Array(0);
+		const charset = sniffTextCharset(input, kind, declaredCharset);
+		// 未声明编码的经典脚本可能沿用文档编码；不是合法 UTF-8 时透传原始字节。
+		try {
+			const decoder = new TextDecoder(charset || 'utf-8', { fatal: !charset });
+			return { text: decoder.decode(input), passthrough: null, charset: charset || 'utf-8' };
+		} catch (error) {
+			if (charset) throw error;
+			return { text: null, passthrough: input, charset: null };
 		}
 	} catch (error) {
 		reader.cancel(error).catch(() => {});

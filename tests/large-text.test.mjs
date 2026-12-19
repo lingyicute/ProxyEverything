@@ -132,3 +132,22 @@ test('cancelling oversized passthrough cancels and unlocks the source', async ()
 	assert.equal(reason, 'stop');
 	assert.equal(body.locked, false);
 });
+
+test('tiny chunks preserve split BOMs, multibyte characters and incomplete script bytes', async () => {
+	const fragmented = bytes => new ReadableStream({
+		start(controller) {
+			for (const byte of bytes) {
+				controller.enqueue(new Uint8Array(0));
+				controller.enqueue(Uint8Array.of(byte));
+			}
+			controller.close();
+		},
+	});
+	const text = '你好🌍'.repeat(600);
+	const out = await readTransformText(fragmented(Buffer.from('\ufeff' + text)), 'css', 'gbk');
+	assert.equal(out.charset, 'utf-8');
+	assert.equal(out.text, text);
+	const invalid = Uint8Array.of(65, 0xe2, 0x82);
+	const { passthrough } = await readTransformText(fragmented(invalid), 'js');
+	assert.deepEqual(passthrough, invalid);
+});
