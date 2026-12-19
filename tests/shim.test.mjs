@@ -179,3 +179,30 @@ test('shim: double slashes in a Worker URL do not change the target host', () =>
 	img.setAttribute('src', origin + path);
 	assert.equal(img.getAttribute('src'), proxy(path));
 });
+
+test('shim: only the first HTML base with href controls dynamic URLs', () => {
+	const { ctx } = createBrowser();
+	const foreign = new ctx.Element('base');
+	foreign.namespaceURI = 'http://www.w3.org/2000/svg';
+	foreign.attrs.set('href', '/foreign/');
+	const first = new ctx.Element('base');
+	const second = new ctx.Element('base');
+	second.setAttribute('href', '/second/');
+	ctx.document.querySelectorAll = () => [foreign, first, second].filter(el =>
+		el.getAttribute('data-pe-base') !== null || el.getAttribute('href') !== null);
+	const src = () => {
+		const img = new ctx.Element('img');
+		img.setAttribute('src', 'a.png');
+		return img.getAttribute('src');
+	};
+	first.setAttribute('data-pe-base', '');
+	assert.equal(src(), proxy('/dir/a.png'));
+	first.setAttribute('href', 'javascript:void(0)');
+	assert.equal(src(), proxy('/dir/a.png'));
+	first.setAttributeNS(null, 'href', 'https://[');
+	assert.equal(src(), proxy('/dir/a.png'));
+	first.setAttribute('href', '/first/');
+	assert.equal(src(), proxy('/first/a.png'));
+	first.removeAttribute('href');
+	assert.equal(src(), proxy('/second/a.png'));
+});
