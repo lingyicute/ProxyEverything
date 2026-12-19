@@ -1659,7 +1659,13 @@ async function readTransformText(body, kind = '', declaredCharset = null) {
 						controller.enqueue(value);
 					},
 					async pull(controller) {
-						const next = await reader.read();
+						let next;
+						try {
+							next = await reader.read();
+						} catch (error) {
+							reader.releaseLock();
+							throw error;
+						}
 						if (next.done) {
 							reader.releaseLock();
 							controller.close();

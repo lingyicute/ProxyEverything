@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const source = await readFile(new URL('../worker.js', import.meta.url), 'utf8');
-const { default: worker } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+const { default: worker, readTransformText } = await import('data:text/javascript;base64,' + Buffer.from(source + '\nexport { readTransformText };').toString('base64'));
 const origin = 'https://proxy.example';
 const limit = 2 * 1024 * 1024;
 
@@ -104,4 +104,31 @@ test('undeclared JavaScript that is not valid UTF-8 keeps its original bytes', a
 		assert.ok(text.includes(`"${origin}/https%3A%2F%2Fsite.example/assets/a.js"`), text);
 		assert.ok(text.includes('alert("你好")'), text);
 	}
+});
+
+test('oversized passthrough releases its upstream reader on a late error', async () => {
+	let first = true;
+	const failure = new Error('upstream stopped');
+	const body = new ReadableStream({
+		pull(controller) {
+			if (!first) throw failure;
+			first = false;
+			controller.enqueue(new Uint8Array(limit + 1));
+		},
+	}, { highWaterMark: 0 });
+	const { passthrough } = await readTransformText(body, 'css');
+	await assert.rejects(new Response(passthrough).arrayBuffer(), failure);
+	assert.equal(body.locked, false);
+});
+
+test('cancelling oversized passthrough cancels and unlocks the source', async () => {
+	let reason;
+	const body = new ReadableStream({
+		start(controller) { controller.enqueue(new Uint8Array(limit + 1)); },
+		cancel(value) { reason = value; },
+	});
+	const { passthrough } = await readTransformText(body, 'css');
+	await passthrough.cancel('stop');
+	assert.equal(reason, 'stop');
+	assert.equal(body.locked, false);
 });
