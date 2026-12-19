@@ -374,3 +374,18 @@ test('a double slash in a Worker URL stays in the target path', async t => {
 	const leaked = await worker.fetch(new Request(origin + path, { headers: { referer: proxy(base) } }), {});
 	assert.equal(leaked.headers.get('location'), expected.split('#')[0]);
 });
+
+test('sniffHtmlCharset ignores custom elements and recognizes --!> comment endings', async () => {
+	for (const prefix of ['<meta-data charset="gbk">', '<!-- <meta charset="gbk"> --!>']) {
+		const html = prefix + '<meta charset="windows-1252">';
+		const stream = new ReadableStream({
+			start(controller) {
+				for (const char of html) controller.enqueue(Buffer.from(char));
+				controller.close();
+			},
+		});
+		const { charset, body } = await sniffHtmlCharset(stream);
+		assert.equal(await new Response(body).text(), html);
+		assert.equal(charset, 'windows-1252', prefix);
+	}
+});
